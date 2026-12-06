@@ -1,4 +1,4 @@
-import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerAndroid, DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
@@ -259,19 +259,62 @@ function chipToDate(chip: string, mode: 'date' | 'datetime'): string | null {
   }
 }
 
-export function DateDock({ step, answers, ctx, onAnswer, onSkip }: DockProps) {
+export function DateDock({ step, onAnswer, onSkip }: DockProps) {
   const mode: 'date' | 'datetime' = step.id === 'when' || step.field === 'paid_at' ? 'datetime' : 'date';
   const [showPicker, setShowPicker] = useState(false);
   const [pickerValue, setPickerValue] = useState(new Date());
 
-  const onPick = (event: DateTimePickerEvent, selected?: Date) => {
-    setShowPicker(false);
-    if (event.type !== 'set' || !selected) return;
+  const commitDate = (selected: Date) => {
     if (mode === 'datetime') {
       onAnswer(selected.toISOString(), format(selected, 'PPpp'));
     } else {
       onAnswer(format(selected, 'yyyy-MM-dd'), format(selected, 'PPP'));
     }
+  };
+
+  const openNativePicker = () => {
+    const now = new Date();
+    if (Platform.OS === 'android') {
+      // Use imperative API on Android to avoid unmount calling dismiss() off the UI thread
+      // and to support chaining date -> time when mode is 'datetime'.
+      DateTimePickerAndroid.open({
+        value: now,
+        mode: 'date',
+        onChange: (event, selectedDate) => {
+          if (event.type !== 'set' || !selectedDate) return;
+          if (mode === 'datetime') {
+            DateTimePickerAndroid.open({
+              value: selectedDate,
+              mode: 'time',
+              onChange: (timeEvent, selectedTime) => {
+                if (timeEvent.type !== 'set' || !selectedTime) return;
+                const combined = new Date(
+                  selectedDate.getFullYear(),
+                  selectedDate.getMonth(),
+                  selectedDate.getDate(),
+                  selectedTime.getHours(),
+                  selectedTime.getMinutes(),
+                  0,
+                  0,
+                );
+                commitDate(combined);
+              },
+            });
+          } else {
+            commitDate(selectedDate);
+          }
+        },
+      });
+      return;
+    }
+    setPickerValue(now);
+    setShowPicker(true);
+  };
+
+  const onPick = (event: DateTimePickerEvent, selected?: Date) => {
+    setShowPicker(false);
+    if (event.type !== 'set' || !selected) return;
+    commitDate(selected);
   };
 
   return (
@@ -282,8 +325,7 @@ export function DateDock({ step, answers, ctx, onAnswer, onSkip }: DockProps) {
             key={chip}
             onPress={() => {
               if (chip === 'Pick a date' || chip === 'Pick date & time' || chip === 'Pick time') {
-                setPickerValue(new Date());
-                setShowPicker(true);
+                openNativePicker();
                 return;
               }
               const v = chipToDate(chip, mode);
@@ -300,11 +342,11 @@ export function DateDock({ step, answers, ctx, onAnswer, onSkip }: DockProps) {
         ))}
         {step.optional ? <SkipChip onPress={onSkip} /> : null}
       </View>
-      {showPicker ? (
+      {Platform.OS !== 'android' && showPicker ? (
         <DateTimePicker
           value={pickerValue}
           mode={mode === 'datetime' ? 'datetime' : 'date'}
-          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          display="spinner"
           onChange={onPick}
         />
       ) : null}
@@ -315,6 +357,24 @@ export function DateDock({ step, answers, ctx, onAnswer, onSkip }: DockProps) {
 export function TimeDock({ step, onAnswer, onSkip }: DockProps) {
   const [showPicker, setShowPicker] = useState(false);
   const [pickerValue, setPickerValue] = useState(new Date());
+
+  const openNativePicker = () => {
+    const now = new Date();
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: now,
+        mode: 'time',
+        onChange: (event, selected) => {
+          if (event.type !== 'set' || !selected) return;
+          const hhmm = format(selected, 'HH:mm');
+          onAnswer(hhmm, hhmm);
+        },
+      });
+      return;
+    }
+    setPickerValue(now);
+    setShowPicker(true);
+  };
 
   const onPick = (event: DateTimePickerEvent, selected?: Date) => {
     setShowPicker(false);
@@ -331,8 +391,7 @@ export function TimeDock({ step, onAnswer, onSkip }: DockProps) {
             key={chip}
             onPress={() => {
               if (chip === 'Pick a time' || chip === 'Pick time') {
-                setPickerValue(new Date());
-                setShowPicker(true);
+                openNativePicker();
                 return;
               }
               if (chip === 'All day') return onAnswer(null, 'All day');
@@ -348,7 +407,7 @@ export function TimeDock({ step, onAnswer, onSkip }: DockProps) {
         ))}
         {step.optional ? <SkipChip onPress={onSkip} /> : null}
       </View>
-      {showPicker ? <DateTimePicker value={pickerValue} mode="time" display={Platform.OS === 'ios' ? 'spinner' : 'default'} onChange={onPick} /> : null}
+      {Platform.OS !== 'android' && showPicker ? <DateTimePicker value={pickerValue} mode="time" display="spinner" onChange={onPick} /> : null}
     </View>
   );
 }

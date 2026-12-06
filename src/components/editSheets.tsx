@@ -1,4 +1,4 @@
-import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerAndroid, DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -109,6 +109,22 @@ function CustomDatePicker({ onSelect, label = 'Pick a date…' }: { onSelect: (y
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(() => new Date());
 
+  const onPress = () => {
+    const now = new Date();
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: now,
+        mode: 'date',
+        onChange: (event, selected) => {
+          if (event.type === 'set' && selected) onSelect(format(selected, 'yyyy-MM-dd'));
+        },
+      });
+      return;
+    }
+    setValue(now);
+    setOpen(true);
+  };
+
   const onChange = (event: DateTimePickerEvent, selected?: Date) => {
     setOpen(false);
     if (event.type === 'set' && selected) onSelect(format(selected, 'yyyy-MM-dd'));
@@ -117,21 +133,18 @@ function CustomDatePicker({ onSelect, label = 'Pick a date…' }: { onSelect: (y
   return (
     <>
       <Pressable
-        onPress={() => {
-          setValue(new Date());
-          setOpen(true);
-        }}
+        onPress={onPress}
         style={styles.chip}
         accessibilityRole="button"
         accessibilityLabel={label}
       >
         <AppText type="label" color="textPrimary">{label}</AppText>
       </Pressable>
-      {open ? (
+      {Platform.OS !== 'android' && open ? (
         <DateTimePicker
           value={value}
           mode="date"
-          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          display="spinner"
           onChange={onChange}
         />
       ) : null}

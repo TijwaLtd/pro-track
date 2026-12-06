@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.tijwa.protrack"
+      "package": "com.tijwa.protrack",
+      "versionCode": 2
     },
     "web": {
       "output": "server",
