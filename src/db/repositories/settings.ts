@@ -45,6 +45,11 @@ interface SettingsShape {
   weekStart?: WeekStart;
   defaultReminder?: DefaultReminder;
   onboardingComplete?: boolean;
+  backupFolderUri?: string | null;
+  backupFolderLabel?: string | null;
+  lastLocalBackupAt?: string | null;
+  googleAccountEmail?: string | null;
+  lastDriveBackupAt?: string | null;
 }
 
 function getAllSettings(): SettingsShape {
@@ -85,4 +90,27 @@ export function isOnboardingComplete(): boolean {
 
 export function setOnboardingComplete(v: boolean): void {
   updateSettings({ onboardingComplete: v });
+}
+
+export interface BackupSettings {
+  backupFolderUri: string | null;
+  backupFolderLabel: string | null;
+  lastLocalBackupAt: string | null;
+  googleAccountEmail: string | null;
+  lastDriveBackupAt: string | null;
+}
+
+export function getBackupSettings(): BackupSettings {
+  const s = getAllSettings();
+  return {
+    backupFolderUri: s.backupFolderUri ?? null,
+    backupFolderLabel: s.backupFolderLabel ?? null,
+    lastLocalBackupAt: s.lastLocalBackupAt ?? null,
+    googleAccountEmail: s.googleAccountEmail ?? null,
+    lastDriveBackupAt: s.lastDriveBackupAt ?? null,
+  };
+}
+
+export function updateBackupSettings(patch: Partial<BackupSettings>): void {
+  updateSettings(patch);
 }
